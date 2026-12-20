@@ -1,0 +1,1 @@
+"""ShopKart backend package."""
