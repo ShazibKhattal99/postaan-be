@@ -44,9 +44,11 @@ def seed_database(database: Session) -> None:
     for key, (title, description) in CATEGORIES.items():
         if not database.get(Category, key):
             database.add(Category(id=key, title=title, description=description))
-    if not database.scalar(select(Warehouse).limit(1)):
-        database.add(Warehouse(id="warehouse-main", name="Main warehouse", city="Pune", state="Maharashtra"))
-    warehouse = database.get(Warehouse, "warehouse-main")
+    warehouse = database.scalar(select(Warehouse).limit(1))
+    if not warehouse:
+        warehouse = Warehouse(id="warehouse-main", name="Main warehouse", city="Pune", state="Maharashtra")
+        database.add(warehouse)
+        database.flush()
     for product_id, title, subtitle, price, mrp, category_id, subcategory, stock in PRODUCTS:
         if database.get(Product, product_id):
             continue

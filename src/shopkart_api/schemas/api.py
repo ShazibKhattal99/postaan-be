@@ -211,6 +211,11 @@ class WarehouseCreate(BaseModel):
     state: str = Field(min_length=2, max_length=80)
 
 
+class WarehouseResponse(ORMModel, WarehouseCreate):
+    id: str
+    status: str
+
+
 class OfferCreate(BaseModel):
     name: str = Field(min_length=2, max_length=120)
     offer_percent: Decimal = Field(gt=0, le=99)
@@ -222,6 +227,18 @@ class CampaignCreate(BaseModel):
     starts_at: datetime | None = None
     ends_at: datetime | None = None
     rules: dict[str, Any] = Field(default_factory=dict)
+
+
+class OfferResponse(ORMModel, OfferCreate):
+    id: str
+    status: str
+    created_at: datetime
+
+
+class CampaignResponse(ORMModel, CampaignCreate):
+    id: str
+    status: str
+    created_at: datetime
 
 
 class InventoryResponse(ORMModel):

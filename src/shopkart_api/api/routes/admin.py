@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from shopkart_api.api.dependencies import get_db_session, new_id, require_admin
 from shopkart_api.db.models import Campaign, Category, Complaint, Inventory, Offer, Order, OrderItem, Product, User, Warehouse
-from shopkart_api.schemas.api import AnalyticsResponse, CampaignCreate, CategoryCreate, CategoryResponse, ComplaintCreate, InventoryResponse, OfferCreate, ProductCreate, ProductResponse, RefillRequest, StatusUpdate, WarehouseCreate
+from shopkart_api.schemas.api import AnalyticsResponse, CampaignCreate, CampaignResponse, CategoryCreate, CategoryResponse, ComplaintCreate, InventoryResponse, OfferCreate, OfferResponse, ProductCreate, ProductResponse, RefillRequest, StatusUpdate, WarehouseCreate, WarehouseResponse
 from shopkart_api.services.catalog_service import CatalogService
 from shopkart_api.services.order_service import OrderService
 
@@ -44,15 +44,15 @@ def refill_stock(product_id: str, payload: RefillRequest, _: User = Depends(requ
     return CatalogService(database).refill(product_id, payload.warehouse_id, payload.quantity, payload.reorder_level)
 
 
-@router.post("/warehouses", response_model=dict[str, str], status_code=201)
-def create_warehouse(payload: WarehouseCreate, _: User = Depends(require_admin), database: Session = Depends(get_db_session)) -> dict[str, str]:
+@router.post("/warehouses", response_model=WarehouseResponse, status_code=201)
+def create_warehouse(payload: WarehouseCreate, _: User = Depends(require_admin), database: Session = Depends(get_db_session)) -> Warehouse:
     warehouse = Warehouse(id=new_id("warehouse"), **payload.model_dump())
     database.add(warehouse)
     database.commit()
-    return {"id": warehouse.id, "status": warehouse.status}
+    return warehouse
 
 
-@router.get("/warehouses")
+@router.get("/warehouses", response_model=list[WarehouseResponse])
 def list_warehouses(_: User = Depends(require_admin), database: Session = Depends(get_db_session)) -> list[Warehouse]:
     return list(database.scalars(select(Warehouse).order_by(Warehouse.name)))
 
@@ -71,7 +71,7 @@ def create_offer(payload: OfferCreate, _: User = Depends(require_admin), databas
     return {"id": offer.id, "name": offer.name, "status": offer.status}
 
 
-@router.get("/offers")
+@router.get("/offers", response_model=list[OfferResponse])
 def list_offers(_: User = Depends(require_admin), database: Session = Depends(get_db_session)) -> list[Offer]:
     return list(database.scalars(select(Offer).order_by(Offer.created_at.desc())))
 
@@ -84,7 +84,7 @@ def create_campaign(payload: CampaignCreate, _: User = Depends(require_admin), d
     return {"id": campaign.id, "name": campaign.name, "status": campaign.status}
 
 
-@router.get("/campaigns")
+@router.get("/campaigns", response_model=list[CampaignResponse])
 def list_campaigns(_: User = Depends(require_admin), database: Session = Depends(get_db_session)) -> list[Campaign]:
     return list(database.scalars(select(Campaign).order_by(Campaign.created_at.desc())))
 
@@ -102,7 +102,7 @@ def list_admin_orders(query: str | None = None, _: User = Depends(require_admin)
     return [{"id": order.id, "status": order.status, "payment_status": order.payment_status, "total": order.total, "created_at": order.created_at, "address": order.address_snapshot} for order in orders if not needle or needle in f"{order.id} {order.address_snapshot}".lower()]
 
 
-@router.get("/complaints")
+@router.get("/complaints", response_model=None)
 def list_complaints(_: User = Depends(require_admin), database: Session = Depends(get_db_session)) -> list[Complaint]:
     return list(database.scalars(select(Complaint).order_by(Complaint.created_at.desc())))
 
