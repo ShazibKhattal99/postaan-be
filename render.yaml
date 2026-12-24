@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: shopkart-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: SHOPKART_DATABASE_URL
+        sync: false
+      - key: SHOPKART_JWT_SECRET
+        generateValue: true
+      - key: SHOPKART_CORS_ORIGINS
+        sync: false
