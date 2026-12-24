@@ -1,4 +1,5 @@
 from decimal import Decimal
+import re
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -40,23 +41,47 @@ PRODUCTS = [
 ]
 
 
+def _subcategory_id(category_id: str, title: str) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
+    return f"{category_id}-{slug}"
+
+
 def seed_database(database: Session) -> None:
     for key, (title, description) in CATEGORIES.items():
         if not database.get(Category, key):
             database.add(Category(id=key, title=title, description=description))
+    database.flush()
     warehouse = database.scalar(select(Warehouse).limit(1))
     if not warehouse:
         warehouse = Warehouse(id="warehouse-main", name="Main warehouse", city="Pune", state="Maharashtra")
         database.add(warehouse)
         database.flush()
     for product_id, title, subtitle, price, mrp, category_id, subcategory, stock in PRODUCTS:
+        subcategory_id = _subcategory_id(category_id, subcategory)
+        if not database.get(Category, subcategory_id):
+            database.add(Category(id=subcategory_id, title=subcategory, description=f"{subcategory} products.", parent_id=category_id))
         if database.get(Product, product_id):
+            existing = database.get(Product, product_id)
+            if not existing.subcategory_id:
+                existing.subcategory_id = subcategory_id
             continue
-        product = Product(id=product_id, sku=f"SK-{product_id.upper()}", title=title, subtitle=subtitle, description=subtitle, price=Decimal(price), mrp=Decimal(mrp), buying_cost=Decimal(price) * Decimal("0.65"), other_cost=Decimal(0), category_id=category_id, image_urls=[], highlights=[subtitle], free_delivery=True, returnable=category_id != "grocery", status="active")
+        product = Product(id=product_id, sku=f"SK-{product_id.upper()}", title=title, subtitle=subtitle, description=subtitle, price=Decimal(price), mrp=Decimal(mrp), buying_cost=Decimal(price) * Decimal("0.65"), other_cost=Decimal(0), category_id=category_id, subcategory_id=subcategory_id, image_urls=[], highlights=[subtitle], free_delivery=True, returnable=category_id != "grocery", status="active")
         database.add(product)
         database.flush()
         database.add(Inventory(id=new_id("inventory"), product_id=product.id, warehouse_id=warehouse.id, quantity=stock, reorder_level=5))
     settings = get_settings()
-    if not database.scalar(select(User).where(User.email == settings.admin_email)):
-        database.add(User(id="admin", name="ShopKart Admin", email=settings.admin_email, phone="9999999999", password_hash=hash_password(settings.admin_password), role="admin"))
+    admin = database.scalar(select(User).where(User.id == "admin"))
+    if not admin:
+        admin = database.scalar(select(User).where(User.email == settings.admin_email))
+    if not admin:
+        admin = User(id="admin", name="ShopKart Admin", phone="9999999999", role="admin")
+        database.add(admin)
+
+    # Keep the single bootstrap admin aligned with the credentials configured in
+    # the deployment environment. This also lets an operator rotate credentials
+    # without manually editing the database row.
+    admin.name = "ShopKart Admin"
+    admin.email = settings.admin_email.lower()
+    admin.password_hash = hash_password(settings.admin_password)
+    admin.role = "admin"
     database.commit()
