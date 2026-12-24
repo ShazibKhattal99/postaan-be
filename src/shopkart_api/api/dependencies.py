@@ -12,6 +12,7 @@ from shopkart_api.security.tokens import decode_access_token
 from shopkart_api.services.health_service import HealthService
 
 bearer = HTTPBearer(auto_error=False)
+MAX_IDENTIFIER_LENGTH = 40
 
 
 def get_db_session() -> Generator[Session, None, None]:
@@ -41,7 +42,11 @@ def require_admin(user: User = Depends(get_current_user)) -> User:
 
 
 def new_id(prefix: str) -> str:
-    return f"{prefix}_{uuid4().hex}"
+    separator = "_"
+    available_uuid_length = MAX_IDENTIFIER_LENGTH - len(prefix) - len(separator)
+    if available_uuid_length < 1:
+        raise ValueError("Identifier prefix is too long")
+    return f"{prefix}{separator}{uuid4().hex[:available_uuid_length]}"
 
 
 def get_health_service() -> Generator[HealthService, None, None]:
