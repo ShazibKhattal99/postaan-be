@@ -60,6 +60,7 @@ def seed_database(database: Session) -> None:
         subcategory_id = _subcategory_id(category_id, subcategory)
         if not database.get(Category, subcategory_id):
             database.add(Category(id=subcategory_id, title=subcategory, description=f"{subcategory} products.", parent_id=category_id))
+            database.flush()
         if database.get(Product, product_id):
             existing = database.get(Product, product_id)
             if not existing.subcategory_id:
