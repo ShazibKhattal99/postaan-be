@@ -10,11 +10,10 @@ def _engine_url() -> str:
     return get_settings().database_url
 
 
-engine = create_engine(
-    _engine_url(),
-    connect_args={"check_same_thread": False} if _engine_url().startswith("sqlite") else {},
-    pool_pre_ping=True,
-)
+_DATABASE_URL = _engine_url()
+_CONNECT_ARGS = {"check_same_thread": False} if _DATABASE_URL.startswith("sqlite") else {"prepare_threshold": 0}
+
+engine = create_engine(_DATABASE_URL, connect_args=_CONNECT_ARGS, pool_pre_ping=True)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
 
 
